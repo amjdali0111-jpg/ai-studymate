@@ -1,26 +1,130 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg-canvas: #f7f6f2;
+  --bg-surface: #ffffff;
+  --bg-subtle: #efede7;
+  --bg-elevated: #ffffff;
+  --text-primary: #14181f;
+  --text-secondary: #4a5361;
+  --text-muted: #667085;
+  --border-subtle: #e2dfd7;
+  --border-strong: #c8c4b8;
+  --accent-primary: #0f6e5d;
+  --accent-primary-hover: #0b584a;
+  --accent-primary-soft: #e6f3f0;
+  --accent-secondary: #b46b1e;
+  --accent-secondary-soft: #fbf1e4;
+  --danger: #b42318;
+  --danger-soft: #fef3f2;
+  --success: #067647;
+  --success-soft: #ecfdf3;
+  --warning: #b54708;
+  --warning-soft: #fffaeb;
+  --focus-ring: #0f6e5d;
+  --shadow-card: 0 1px 2px rgba(20, 24, 31, 0.04), 0 4px 16px -4px rgba(20, 24, 31, 0.05);
+}
+
+.dark {
+  --bg-canvas: #0d1117;
+  --bg-surface: #141a22;
+  --bg-subtle: #1c2430;
+  --bg-elevated: #1a212c;
+  --text-primary: #f1f5f9;
+  --text-secondary: #c0cad8;
+  --text-muted: #8b98ab;
+  --border-subtle: #252f3e;
+  --border-strong: #374357;
+  --accent-primary: #2cb197;
+  --accent-primary-hover: #3ec7ac;
+  --accent-primary-soft: rgba(44, 177, 151, 0.14);
+  --accent-secondary: #e59b49;
+  --accent-secondary-soft: rgba(229, 155, 73, 0.14);
+  --danger: #f97066;
+  --danger-soft: rgba(249, 112, 102, 0.14);
+  --success: #47cd89;
+  --success-soft: rgba(71, 205, 137, 0.14);
+  --warning: #fdb022;
+  --warning-soft: rgba(253, 176, 34, 0.14);
+  --focus-ring: #2cb197;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 6px 20px -6px rgba(0, 0, 0, 0.45);
+}
+
+.high-contrast {
+  --border-subtle: var(--text-secondary);
+  --border-strong: var(--text-primary);
+  --text-muted: var(--text-secondary);
+}
+
+html[data-font-size="small"] {
+  font-size: 14px;
+}
+html[data-font-size="medium"] {
+  font-size: 16px;
+}
+html[data-font-size="large"] {
+  font-size: 17.5px;
+}
+html[data-font-size="xlarge"] {
+  font-size: 19px;
+}
+
+.reduced-motion *,
+.reduced-motion *::before,
+.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-subtle: var(--bg-subtle);
+  --color-elevated: var(--bg-elevated);
+  --color-ink: var(--text-primary);
+  --color-ink-secondary: var(--text-secondary);
+  --color-ink-muted: var(--text-muted);
+  --color-line: var(--border-subtle);
+  --color-line-strong: var(--border-strong);
+  --color-brand: var(--accent-primary);
+  --color-brand-hover: var(--accent-primary-hover);
+  --color-brand-soft: var(--accent-primary-soft);
+  --color-amber: var(--accent-secondary);
+  --color-amber-soft: var(--accent-secondary-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --font-sans: var(--font-inter), var(--font-ibm-arabic), system-ui, -apple-system, sans-serif;
+  --font-arabic: var(--font-ibm-arabic), var(--font-inter), system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-inter), var(--font-ibm-arabic), system-ui, -apple-system, sans-serif;
+}
+
+html[lang="ar"],
+html[dir="rtl"] body {
+  font-family: var(--font-ibm-arabic), var(--font-inter), system-ui, sans-serif;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.card-surface {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+  border-radius: 14px;
 }
