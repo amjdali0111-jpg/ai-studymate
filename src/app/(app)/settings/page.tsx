@@ -47,6 +47,7 @@ export default function SettingsPage() {
   const [usage, setUsage] = useState<UsagePayload | null>(null);
   const [consentOptIn, setConsentOptIn] = useState(false);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deletePassword, setDeletePassword] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -145,7 +146,10 @@ export default function SettingsPage() {
     const res = await fetch("/api/account/delete", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ confirmation: deleteConfirmText }),
+      body: JSON.stringify({
+        confirmation: deleteConfirmText,
+        ...(deletePassword ? { password: deletePassword } : {}),
+      }),
     });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -397,6 +401,13 @@ export default function SettingsPage() {
             </div>
             <p className="text-xs leading-5 text-ink-secondary">{t.settings.deleteAccountWarning}</p>
             <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="password"
+                value={deletePassword}
+                onChange={(e) => setDeletePassword(e.target.value)}
+                placeholder="Current password (if email login)"
+                className="rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink"
+              />
               <input
                 value={deleteConfirmText}
                 onChange={(e) => setDeleteConfirmText(e.target.value)}

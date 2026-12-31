@@ -1,7 +1,8 @@
 /**
- * Lightweight sliding-window rate limiter for Next.js serverless routes.
- * Note: On serverless platforms with multiple isolates, pair with upstream
- * edge rate limiting (documented in docs/SECURITY.md) for global enforcement.
+ * Rate limiter for Next.js serverless routes.
+ * Uses Postgres `check_and_increment_rate_limit` RPC when Supabase Admin is
+ * configured, with an in-memory sliding-window fallback for local/unit tests.
+ * See docs/SECURITY_AND_ADMIN.md.
  */
 
 interface Bucket {
@@ -60,4 +61,36 @@ export function getClientIpFromHeaders(headers: Headers): string {
   const forwarded = headers.get("x-forwarded-for");
   if (forwarded) return forwarded.split(",")[0].trim();
   return headers.get("x-real-ip")?.trim() || "unknown";
+}
+
+export async function checkRateLimitDistributed(
+  key: string,
+  maxRequests: number,
+  windowMs: number
+): Promise<RateLimitResult> {
+  const { isSupabaseAdminConfigured } = await import("@/lib/env");
+  if (!isSupabaseAdminConfigured()) {
+    return checkRateLimit(key, maxRequests, windowMs);
+  }
+  try {
+    const { createSupabaseAdminClient } = await import("@/lib/supabase/admin");
+    const admin = createSupabaseAdminClient();
+    const windowSeconds = Math.max(1, Math.ceil(windowMs / 1000));
+    const { data, error } = await admin.rpc("check_and_increment_rate_limit", {
+      p_key: key,
+      p_max_requests: maxRequests,
+      p_window_seconds: windowSeconds,
+    });
+    if (error || !data || data.length === 0) {
+      return checkRateLimit(key, maxRequests, windowMs);
+    }
+    const row = data[0] as { allowed: boolean; remaining: number; retry_after_seconds: number };
+    return {
+      allowed: Boolean(row.allowed),
+      remaining: Number(row.remaining ?? 0),
+      retryAfterSeconds: Number(row.retry_after_seconds ?? 0),
+    };
+  } catch {
+    return checkRateLimit(key, maxRequests, windowMs);
+  }
 }

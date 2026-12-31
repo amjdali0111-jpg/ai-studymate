@@ -124,6 +124,12 @@ export async function getOrderedAdapters(capability: AiCapability): Promise<Arra
   }
 }
 
+let telemetryFailures = 0;
+
+export function getTelemetryErrorCount(): number {
+  return telemetryFailures;
+}
+
 async function logProviderUsage(entry: {
   providerId?: string;
   providerSlug: string;
@@ -139,7 +145,7 @@ async function logProviderUsage(entry: {
   if (!isSupabaseAdminConfigured()) return;
   try {
     const admin = createSupabaseAdminClient();
-    await admin.from("provider_usage").insert({
+    const { error } = await admin.from("provider_usage").insert({
       provider_id: entry.providerId ?? null,
       provider_slug: entry.providerSlug,
       user_id: entry.userId ?? null,
@@ -151,8 +157,13 @@ async function logProviderUsage(entry: {
       latency_ms: entry.latencyMs ?? null,
       error_code: entry.errorCode ?? null,
     });
-  } catch {
-    // Non-fatal telemetry failure
+    if (error) {
+      telemetryFailures += 1;
+      console.error("[PROVIDER_TELEMETRY_ERROR]", error.message);
+    }
+  } catch (err) {
+    telemetryFailures += 1;
+    console.error("[PROVIDER_TELEMETRY_ERROR]", err instanceof Error ? err.message : "Unknown telemetry failure");
   }
 }
 

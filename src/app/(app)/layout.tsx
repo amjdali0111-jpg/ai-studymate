@@ -34,7 +34,17 @@ export default async function AuthenticatedAppLayout({ children }: { children: R
       .eq("is_read", false),
   ]);
 
-  const isStaff = (roles || []).length > 0;
+  const roleSlugs = (roles || [])
+    .map((r) => {
+      const joined = r.admin_roles as { slug?: string } | Array<{ slug?: string }> | null;
+      return Array.isArray(joined) ? joined[0]?.slug : joined?.slug;
+    })
+    .filter((s): s is "super_admin" | "admin" | "support" =>
+      s === "super_admin" || s === "admin" || s === "support"
+    );
+
+  const { rolesHavePermission } = await import("@/lib/security/auth");
+  const isStaff = rolesHavePermission(roleSlugs, "monitoring.read");
 
   return (
     <AppShell

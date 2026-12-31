@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { requireUser } from "@/lib/security/auth";
+import { requireUser, enforceRateLimitAsync } from "@/lib/security/auth";
 import { handleApiError, ValidationError, NotFoundError } from "@/lib/security/errors";
 import { uuidSchema } from "@/lib/security/validation";
 import { rescheduleDelayedSessions, type SchedulableSession } from "@/lib/planner/scheduler";
@@ -10,6 +10,7 @@ const bodySchema = z.object({ plan_id: uuidSchema });
 export async function POST(request: Request) {
   try {
     const { supabase, userId } = await requireUser();
+    await enforceRateLimitAsync(request, "planner:reschedule", userId, 20, 60_000);
     const parsed = bodySchema.safeParse(await request.json());
     if (!parsed.success) throw new ValidationError("Valid plan_id is required.");
 

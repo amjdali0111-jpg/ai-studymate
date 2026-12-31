@@ -1,6 +1,6 @@
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { runEmbedWithFallback } from "@/lib/ai/orchestrator";
-import type { EvidenceChunk } from "@/lib/ai/grounding";
+import { MIN_EVIDENCE_SCORE, type EvidenceChunk } from "@/lib/ai/grounding";
 
 interface RpcMatchRow {
   chunk_id: string;
@@ -105,7 +105,7 @@ export async function retrieveUserEvidence(opts: {
           p_query_embedding: queryVector,
           p_document_ids: opts.documentIds?.length ? opts.documentIds : null,
           p_match_count: limit,
-          p_similarity_threshold: 0.3,
+          p_similarity_threshold: MIN_EVIDENCE_SCORE,
         });
         vectorHits = ((data || []) as RpcMatchRow[]).map((r) => mapRpcRow(r, Number(r.similarity || 0)));
       }

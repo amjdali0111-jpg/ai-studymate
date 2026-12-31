@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
-import { requireUser, enforceRateLimit } from "@/lib/security/auth";
+import { requireUser, enforceRateLimitAsync } from "@/lib/security/auth";
 import { handleApiError, ValidationError } from "@/lib/security/errors";
 import { retrieveUserEvidence } from "@/lib/rag/retriever";
+import { enforceAiQuota, recordAiUsage } from "@/lib/quotas/service";
 
 export async function GET(request: Request) {
   try {
     const { supabase, userId } = await requireUser();
-    enforceRateLimit(request, "search:get", userId, 60, 60_000);
+    await enforceRateLimitAsync(request, "search:get", userId, 60, 60_000);
 
     const { searchParams } = new URL(request.url);
     const q = searchParams.get("q")?.trim() || "";
@@ -42,12 +43,16 @@ export async function GET(request: Request) {
       });
     }
 
+    await enforceAiQuota(userId, 100);
+
     const excerpts = await retrieveUserEvidence({
       userId,
       query: q,
       matchCount: 12,
       mode: "hybrid",
     });
+
+    await recordAiUsage(userId, 1, 100);
 
     return NextResponse.json({
       mode: "semantic",

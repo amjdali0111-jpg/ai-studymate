@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireUser, enforceRateLimit } from "@/lib/security/auth";
+import { requireUser, enforceRateLimitAsync } from "@/lib/security/auth";
 import { handleApiError, ValidationError } from "@/lib/security/errors";
 import { chatRequestSchema } from "@/lib/security/validation";
 import { enforceAiQuota, recordAiUsage } from "@/lib/quotas/service";
@@ -10,10 +10,13 @@ import {
   evaluateEvidenceSufficiency,
   getAbstentionText,
   isAbstentionResponse,
+  MIN_EVIDENCE_SCORE,
 } from "@/lib/ai/grounding";
 import { runChatWithFallback } from "@/lib/ai/orchestrator";
 import { detectLanguage } from "@/lib/documents/chunker";
 import type { ChatMessage } from "@/lib/ai/types";
+
+const ESTIMATED_CHAT_TOKENS = 800;
 
 function resolveAnswerLanguage(
   requested: "auto" | "en" | "ar",
@@ -26,7 +29,7 @@ function resolveAnswerLanguage(
 export async function POST(request: Request) {
   try {
     const { supabase, userId } = await requireUser();
-    enforceRateLimit(request, "chat:post", userId, 30, 60_000);
+    await enforceRateLimitAsync(request, "chat:post", userId, 30, 60_000);
 
     const parsed = chatRequestSchema.safeParse(await request.json());
     if (!parsed.success) {
@@ -36,8 +39,8 @@ export async function POST(request: Request) {
     const input = parsed.data;
     const answerLang = resolveAnswerLanguage(input.answer_language, input.message);
 
-    // Server-side monthly AI quota enforcement
-    await enforceAiQuota(userId, 800);
+    // Server-side monthly AI quota enforcement (reads limits from usage_quotas)
+    await enforceAiQuota(userId, ESTIMATED_CHAT_TOKENS);
 
     // Create or verify conversation ownership
     let conversationId = input.conversation_id;
@@ -85,7 +88,7 @@ export async function POST(request: Request) {
       mode: "hybrid",
     });
 
-    const sufficiency = evaluateEvidenceSufficiency(evidence, 0.2);
+    const sufficiency = evaluateEvidenceSufficiency(evidence, MIN_EVIDENCE_SCORE);
 
     // Strict abstention when no grounded evidence exists
     if (sufficiency === "insufficient") {

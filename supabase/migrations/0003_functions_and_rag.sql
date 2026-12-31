@@ -221,8 +221,13 @@ begin
 end;
 $$;
 
--- Restrict security-definer RPC execution from anonymous/public roles
-revoke execute on function public.match_document_chunks(uuid, vector, uuid[], integer, float) from public, anon;
-revoke execute on function public.search_document_chunks_fts(uuid, text, uuid[], integer) from public, anon;
+-- Restrict security-definer RPC execution strictly to service_role (never anon or authenticated callers)
+revoke execute on function public.match_document_chunks(uuid, vector, uuid[], integer, float) from public, anon, authenticated;
+revoke execute on function public.search_document_chunks_fts(uuid, text, uuid[], integer) from public, anon, authenticated;
 revoke execute on function public.claim_next_background_job(text, integer) from public, anon, authenticated;
 revoke execute on function public.increment_user_ai_usage(uuid, integer, bigint) from public, anon, authenticated;
+
+grant execute on function public.match_document_chunks(uuid, vector, uuid[], integer, float) to service_role;
+grant execute on function public.search_document_chunks_fts(uuid, text, uuid[], integer) to service_role;
+grant execute on function public.claim_next_background_job(text, integer) to service_role;
+grant execute on function public.increment_user_ai_usage(uuid, integer, bigint) to service_role;

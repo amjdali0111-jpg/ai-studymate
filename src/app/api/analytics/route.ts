@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
-import { requireUser } from "@/lib/security/auth";
+import { requireUser, enforceRateLimitAsync } from "@/lib/security/auth";
 import { handleApiError } from "@/lib/security/errors";
 
 export async function GET(request: Request) {
   try {
     const { supabase, userId } = await requireUser();
+    await enforceRateLimitAsync(request, "analytics:get", userId, 60, 60_000);
     const view = new URL(request.url).searchParams.get("view") || "full";
     const today = new Date().toISOString().slice(0, 10);
     const fourteenDaysAgo = new Date(Date.now() - 13 * 86400_000).toISOString().slice(0, 10);

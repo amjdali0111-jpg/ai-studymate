@@ -142,31 +142,46 @@ export async function POST(request: Request) {
       priority: 5,
     });
 
-    // Execute immediately for small TXT/DOCX/PPTX/PDF files so learners get near-instant readiness
-    // while falling back gracefully to queued background worker if processing takes longer.
-    const canInlineProcess = ["txt", "docx", "pptx", "pdf"].includes(validation.extension) && file.size <= 5 * 1024 * 1024;
+    // Fast path for small <= 1 MB text/office/PDF files: atomically claim the job
+    // with locked_by = 'inline' so the cron worker cannot process it twice.
+    const canInlineProcess = ["txt", "docx", "pptx", "pdf"].includes(validation.extension) && file.size <= 1024 * 1024;
     if (canInlineProcess) {
-      try {
-        await processDocumentPipeline(documentId, userId);
-        const admin = createSupabaseAdminClient();
-        await admin
-          .from("background_jobs")
-          .update({ status: "completed", completed_at: new Date().toISOString() })
-          .eq("id", job.id);
-        const { data: freshDoc } = await supabase
+      const admin = createSupabaseAdminClient();
+      const { data: claimed } = await admin
+        .from("background_jobs")
+        .update({
+          status: "running",
+          locked_by: "inline",
+          locked_at: new Date().toISOString(),
+          attempts: 1,
+        })
+        .eq("id", job.id)
+        .eq("status", "pending")
+        .select("id")
+        .maybeSingle();
+
+      if (claimed) {
+        try {
+          await processDocumentPipeline(documentId, userId);
+          await admin
+            .from("background_jobs")
+            .update({ status: "completed", completed_at: new Date().toISOString() })
+            .eq("id", job.id);
+        } catch (err) {
+          await admin
+            .from("background_jobs")
+            .update({
+              status: "failed",
+              last_error: err instanceof Error ? err.message.slice(0, 500) : "Inline processing failed",
+            })
+            .eq("id", job.id);
+        }
+        const { data: updatedDoc } = await supabase
           .from("documents")
           .select("*")
           .eq("id", documentId)
           .single();
-        return NextResponse.json({ document: freshDoc || doc, job }, { status: 201 });
-      } catch {
-        // Leave document status updated by pipeline (failed) so user can retry cleanly
-        const { data: failedDoc } = await supabase
-          .from("documents")
-          .select("*")
-          .eq("id", documentId)
-          .single();
-        return NextResponse.json({ document: failedDoc || doc, job }, { status: 201 });
+        return NextResponse.json({ document: updatedDoc || doc, job }, { status: 201 });
       }
     }
 

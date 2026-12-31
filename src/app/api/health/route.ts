@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getPublicSupabaseEnv, isSupabaseAdminConfigured, getConfiguredAiProviderSlugs } from "@/lib/env";
+import { getTelemetryErrorCount } from "@/lib/ai/orchestrator";
 
 export async function GET() {
   const supabase = getPublicSupabaseEnv();
@@ -12,6 +13,7 @@ export async function GET() {
       supabasePublicConfigured: supabase.isConfigured,
       supabaseAdminConfigured: isSupabaseAdminConfigured(),
       configuredAiProviders: providers,
+      telemetryFailures: getTelemetryErrorCount(),
     },
   });
 }

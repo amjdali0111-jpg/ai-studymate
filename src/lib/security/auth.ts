@@ -1,7 +1,7 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { ForbiddenError, UnauthorizedError } from "@/lib/security/errors";
-import { checkRateLimit, getClientIpFromHeaders } from "@/lib/security/rate-limit";
-import { RateLimitError } from "@/lib/security/errors";
+import { checkRateLimit, checkRateLimitDistributed, getClientIpFromHeaders } from "@/lib/security/rate-limit";
+import { RateLimitError, handleApiError } from "@/lib/security/errors";
 
 export type AdminRoleSlug = "super_admin" | "admin" | "support";
 
@@ -118,4 +118,52 @@ export function enforceRateLimit(request: Request, scope: string, userId?: strin
   if (!result.allowed) {
     throw new RateLimitError(result.retryAfterSeconds);
   }
+}
+
+export async function enforceRateLimitAsync(
+  request: Request,
+  scope: string,
+  userId?: string,
+  maxRequests = 60,
+  windowMs = 60_000
+) {
+  const ip = getClientIpFromHeaders(request.headers);
+  const key = `${scope}:${userId ?? ip}`;
+  const result = await checkRateLimitDistributed(key, maxRequests, windowMs);
+  if (!result.allowed) {
+    throw new RateLimitError(result.retryAfterSeconds);
+  }
+}
+
+/**
+ * Deny-by-default route wrapper for authenticated endpoints.
+ */
+export function withUser(
+  handler: (request: Request, ctx: AuthenticatedContext) => Promise<Response>
+) {
+  return async (request: Request) => {
+    try {
+      const ctx = await requireUser();
+      return await handler(request, ctx);
+    } catch (err) {
+      return handleApiError(err);
+    }
+  };
+}
+
+/**
+ * Deny-by-default route wrapper for RBAC-protected admin/staff endpoints.
+ */
+export function withPermission(
+  permission: string,
+  handler: (request: Request, ctx: AuthenticatedContext & { roles: AdminRoleSlug[] }) => Promise<Response>
+) {
+  return async (request: Request) => {
+    try {
+      const ctx = await requirePermission(permission);
+      return await handler(request, ctx);
+    } catch (err) {
+      return handleApiError(err);
+    }
+  };
 }

@@ -4,6 +4,7 @@
 
 export const ABSTENTION_EN = "The answer could not be verified from your uploaded materials.";
 export const ABSTENTION_AR = "تعذر التحقق من الإجابة من خلال المواد التي قمت برفعها.";
+export const MIN_EVIDENCE_SCORE = 0.3;
 
 export interface EvidenceChunk {
   chunkId: string;
@@ -25,7 +26,7 @@ export function getAbstentionText(language: "en" | "ar"): string {
 
 export function evaluateEvidenceSufficiency(
   evidence: EvidenceChunk[],
-  minScore = 0.25
+  minScore = MIN_EVIDENCE_SCORE
 ): "sufficient" | "insufficient" {
   if (!evidence || evidence.length === 0) return "insufficient";
   const topScore = Math.max(...evidence.map((e) => e.score));
